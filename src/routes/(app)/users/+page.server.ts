@@ -6,6 +6,7 @@ import { fail, error } from "@sveltejs/kit";
 export const load: PageServerLoad = async ({ locals }) => {
     const user = locals.user;
     if (!user) throw error(401, 'Unauthorized');
+    if (user.role === 'staff') throw error(403, 'Forbidden');
 
     let userRows;
     let tenantRows;

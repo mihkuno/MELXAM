@@ -14,15 +14,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 
     // 2. Authenticate session
     let currentUserId = event.cookies.get('currentUserId');
-    
-    if (!currentUserId) {
-        // Auto-login first user for development
-        const [allUsers] = await db.query(`SELECT id FROM users ORDER BY name LIMIT 1`);
-        if ((allUsers as any[]).length > 0) {
-            currentUserId = (allUsers as any[])[0].id;
-            event.cookies.set('currentUserId', currentUserId as string, { path: '/' });
-        }
-    }
+    let user = null;
 
     if (currentUserId) {
         const [userRows] = await db.query(
@@ -30,10 +22,21 @@ export const handle: Handle = async ({ event, resolve }) => {
             [currentUserId]
         );
         const rows = userRows as any[];
-        event.locals.user = rows.length > 0 ? rows[0] : null;
-    } else {
-        event.locals.user = null;
+        if (rows.length > 0) {
+            user = rows[0];
+        }
     }
+
+    if (!user) {
+        // Auto-login first user for development (handles missing cookie AND invalid/stale cookie)
+        const [allUsers] = await db.query(`SELECT id, name, email, role, tenant_id FROM users ORDER BY name LIMIT 1`);
+        if ((allUsers as any[]).length > 0) {
+            user = (allUsers as any[])[0];
+            event.cookies.set('currentUserId', user.id as string, { path: '/' });
+        }
+    }
+
+    event.locals.user = user;
 
     const response = await resolve(event);
     return response;

@@ -6,48 +6,25 @@
     import BotIcon from '@lucide/svelte/icons/bot';
     import UserIcon from '@lucide/svelte/icons/user';
 
+    let { data } = $props();
+
     type Message = {
-        id: number;
+        id: string | number;
         role: 'user' | 'assistant';
         content: string;
-        timestamp: string;
+        created_at?: string;
     };
 
     let input = $state('');
     let loading = $state(false);
 
-    let messages = $state<Message[]>([
-        {
-            id: 1,
-            role: 'assistant',
-            content: "Hi! I'm your TaskFlow assistant. I can help you manage tasks, summarize what's overdue, or give you a quick status overview. What do you need?",
-            timestamp: '9:01 AM',
-        },
-        {
-            id: 2,
-            role: 'user',
-            content: "What tasks are currently in progress for the Corp tenant?",
-            timestamp: '9:02 AM',
-        },
-        {
-            id: 3,
-            role: 'assistant',
-            content: "Corp currently has 3 tasks in progress:\n\n• Finalize Q3 Report — assigned to Joe Cruz\n• Update onboarding docs — assigned to Maria Santos\n• Migrate database schema — assigned to Joe Cruz\n\nWould you like to reassign any of these or change their priority?",
-            timestamp: '9:02 AM',
-        },
-        {
-            id: 4,
-            role: 'user',
-            content: "Which tasks are overdue?",
-            timestamp: '9:04 AM',
-        },
-        {
-            id: 5,
-            role: 'assistant',
-            content: "There are 2 overdue tasks across all tenants:\n\n• Acme — Client invoice review (due 3 days ago) — Leo\n• Corp — Server maintenance check (due yesterday) — Joe Cruz\n\nShould I flag these or send a reminder to the assignees?",
-            timestamp: '9:04 AM',
-        },
-    ]);
+    let messages = $state<Message[]>(data.messages || []);
+
+    // Sync messages when data changes (e.g. after role switch triggers invalidateAll)
+    $effect(() => {
+        messages = data.messages || [];
+        scrollToBottom(false);
+    });
 
     let containerEl: HTMLDivElement;
 
@@ -59,7 +36,17 @@
         });
     }
 
-    onMount(() => scrollToBottom(false));
+    let mounted = $state(false);
+    onMount(() => {
+        mounted = true;
+        scrollToBottom(false);
+    });
+
+    function formatTime(isoString?: string) {
+        if (!mounted) return '';
+        if (!isoString) return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        return new Date(isoString).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
 
     async function sendMessage() {
         const text = input.trim();
@@ -69,7 +56,7 @@
             id: Date.now(),
             role: 'user',
             content: text,
-            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            created_at: new Date().toISOString(),
         };
 
         messages = [...messages, userMsg];
@@ -77,19 +64,31 @@
         loading = true;
         scrollToBottom();
 
-        // TODO: replace with real POST to /api/chat (Ollama)
-        await new Promise((r) => setTimeout(r, 900));
-
-        const aiMsg: Message = {
-            id: Date.now() + 1,
-            role: 'assistant',
-            content: "I'm still learning about your workspace. Connect me to your task data and I'll give you a real answer!",
-            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        };
-
-        messages = [...messages, aiMsg];
-        loading = false;
-        scrollToBottom();
+        try {
+            const res = await fetch('/api/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message: text })
+            });
+            
+            if (res.ok) {
+                const aiMsg = await res.json();
+                messages = [...messages, aiMsg];
+            } else {
+                console.error('Failed to get chat response');
+                messages = [...messages, {
+                    id: Date.now(), role: 'assistant', content: 'An error occurred. Please try again.', created_at: new Date().toISOString()
+                }];
+            }
+        } catch (e) {
+            console.error(e);
+            messages = [...messages, {
+                id: Date.now(), role: 'assistant', content: 'Network error. Please ensure the server is running.', created_at: new Date().toISOString()
+            }];
+        } finally {
+            loading = false;
+            scrollToBottom();
+        }
     }
 
     function handleKeydown(e: KeyboardEvent) {
@@ -129,7 +128,7 @@
                             : 'bg-muted text-foreground rounded-tl-sm'}">
                         {msg.content}
                     </div>
-                    <span class="text-[11px] text-muted-foreground px-1">{msg.timestamp}</span>
+                    <span class="text-[11px] text-muted-foreground px-1">{formatTime(msg.created_at)}</span>
                 </div>
             </div>
         {/each}

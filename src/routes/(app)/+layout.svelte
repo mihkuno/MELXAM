@@ -69,18 +69,6 @@
 				icon: ClipboardIcon,
 			}
 		],
-		admin: [
-			{
-				name: "Users",
-				url: "/users",
-				icon: UsersIcon,
-			},
-			{
-				name: "Tenants",
-				url: "/tenants",
-				icon: BuildingIcon,
-			}
-		],
 		tools: [
 			{
 				name: "AI Chat",
@@ -89,6 +77,19 @@
 			},
 		],
 	};
+
+	let adminItems = $derived([
+		(data.currentUser?.role === 'super_admin' || data.currentUser?.role === 'admin') && {
+			name: "Users",
+			url: "/users",
+			icon: UsersIcon,
+		},
+		data.currentUser?.role === 'super_admin' && {
+			name: "Tenants",
+			url: "/tenants",
+			icon: BuildingIcon,
+		}
+	].filter(Boolean));
 </script>
 
 <svelte:head><link rel="icon" href={favicon} /></svelte:head>
@@ -105,7 +106,9 @@
 		</Sidebar.Header>
 		<Sidebar.Content>
 			<NavSection label='General' items={parts.general} />
-			<NavSection label='Admin' items={parts.admin} />
+			{#if adminItems.length > 0}
+				<NavSection label='Admin' items={adminItems} />
+			{/if}
 			<NavSection label='Tools' items={parts.tools} />
 		</Sidebar.Content>
 		<Sidebar.Footer>
