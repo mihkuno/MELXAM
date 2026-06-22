@@ -1,0 +1,76 @@
+services:
+
+  # ── MySQL ────────────────────────────────────────────────────────────────────
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpassword}
+      MYSQL_DATABASE:      ${DB_NAME:-taskflow}
+      MYSQL_USER:          ${DB_USER:-myuser}
+      MYSQL_PASSWORD:      ${DB_PASSWORD:-mypassword}
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "3306:3306"           # expose for local GUI tools (optional)
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost",
+             "-u", "${DB_USER:-myuser}", "-p${DB_PASSWORD:-mypassword}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # ── Ollama ───────────────────────────────────────────────────────────────────
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    ports:
+      - "11434:11434"         # expose so you can run `ollama` CLI against it
+    # Pull the model on first boot; subsequent starts are instant (cached)
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        ollama serve &
+        OLLAMA_PID=$$!
+        echo "Waiting for Ollama to be ready..."
+        until ollama list > /dev/null 2>&1; do sleep 2; done
+        echo "Pulling model ${OLLAMA_MODEL:-smollm:135m}..."
+        ollama pull ${OLLAMA_MODEL:-smollm:135m}
+        wait $$OLLAMA_PID
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 120s
+
+  # ── SvelteKit App ────────────────────────────────────────────────────────────
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - db
+      - ollama
+    environment:
+      NODE_ENV:     production
+      HOST:         0.0.0.0
+      PORT:         3000
+      DB_HOST:      db
+      DB_PORT:      3306
+      DB_USER:      ${DB_USER:-myuser}
+      DB_PASSWORD:  ${DB_PASSWORD:-mypassword}
+      DB_NAME:      ${DB_NAME:-taskflow}
+      OLLAMA_URL:   http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-smollm:135m}
+    ports:
+      - "${APP_PORT:-3000}:3000"
+
+volumes:
+  db_data:
+  ollama_data:
