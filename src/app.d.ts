@@ -3,7 +3,15 @@
 declare global {
 	namespace App {
 		// interface Error {}
-		// interface Locals {}
+		interface Locals {
+            user: {
+                id: string;
+                name: string;
+                email: string;
+                role: 'super_admin' | 'admin' | 'staff';
+                tenant_id: string | null;
+            } | null;
+        }
 		// interface PageData {}
 		// interface PageState {}
 		// interface Platform {}

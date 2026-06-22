@@ -24,15 +24,14 @@
 	let {
 		ref = $bindable(null),
 		collapsible = "icon",
+		data,
+		children,
 		...restProps
 	} = $props();
-
 
 	let currentRoute = $derived(
 		page.url.pathname.split('/')[1]
 	);
-
-	let { data, children } = $props();
 	
 	let users = $derived(data.users || []);
 
@@ -42,7 +41,7 @@
 		}
 	});
 
-	const data = {
+	const parts = {
 		users: [
 			{
 				name: "shadcn",
@@ -92,12 +91,9 @@
 	};
 </script>
 
-
 <svelte:head><link rel="icon" href={favicon} /></svelte:head>
 
-
 <SidebarProvider>
-	
 	<Sidebar.Root bind:ref {collapsible} {...restProps}>
 		<Sidebar.Header class="group-data-[collapsible=icon]:hidden">
 			<div class="flex justify-center items-center gap-2 px-2 py-4 rounded-md">
@@ -108,9 +104,9 @@
 			</div>
 		</Sidebar.Header>
 		<Sidebar.Content>
-			<NavSection label='General' items={data.general} />
-			<NavSection label='Admin' items={data.admin} />
-			<NavSection label='Tools' items={data.tools} />
+			<NavSection label='General' items={parts.general} />
+			<NavSection label='Admin' items={parts.admin} />
+			<NavSection label='Tools' items={parts.tools} />
 		</Sidebar.Content>
 		<Sidebar.Footer>
 			<NavUser
@@ -150,6 +146,3 @@
 	</Sidebar.Inset>
 
 </SidebarProvider>
-
-
-

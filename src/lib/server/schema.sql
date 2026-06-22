@@ -1,3 +1,11 @@
+-- CREATE USER 'myuser'@'localhost' IDENTIFIED BY 'mypassword';
+-- GRANT ALL PRIVILEGES ON myapp.* TO 'myuser'@'localhost';
+-- FLUSH PRIVILEGES;
+
+DROP DATABASE IF EXISTS taskflow;
+CREATE DATABASE taskflow;
+USE taskflow;
+
 CREATE TABLE tenants (
     id CHAR(36) PRIMARY KEY,
     name VARCHAR(255) NOT NULL,
@@ -49,3 +57,7 @@ CREATE TABLE tasks (
         REFERENCES users(id)
         ON DELETE SET NULL
 );
+
+-- Insert default super admin
+INSERT INTO users (id, name, email, role, tenant_id)
+VALUES (UUID(), 'Super Admin', 'admin@taskflow.com', 'super_admin', NULL);
